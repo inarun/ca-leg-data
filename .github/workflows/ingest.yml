@@ -44,7 +44,7 @@ env:
   SESSION: "20252026"
   KEEP_PUBLISHED: "7" # snapshots kept on the site (latest + 6)
   KEEP_RELEASES: "30"
-  MIN_APP_VERSION: "0.1.0"
+  MIN_APP_VERSION: "0.2.0"
   STATE_URL: https://github.com/${{ github.repository }}.git
 
 jobs:

@@ -39,7 +39,7 @@ export async function runIngest(a: IngestArgs): Promise<IngestResult> {
     const sealed = sealSnapshot(built, {
       sourceFile: a.sourceFile,
       etag: a.etag ?? null,
-      minAppVersion: a.minAppVersion ?? "0.1.0",
+      minAppVersion: a.minAppVersion ?? "0.2.0",
       generatedAt: a.generatedAt ?? new Date().toISOString(),
       previous: a.previous ?? [],
     });

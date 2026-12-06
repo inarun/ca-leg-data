@@ -494,6 +494,19 @@ describe("people and rosters", () => {
     expect(person("ca-a-petrie-norris")?.terms[0]).toMatchObject({ displayName: "Cottie Petrie-Norris", party: "Democratic", seated: true, district: "AD73" });
     expect(person("ca-a-chen")?.terms[0]?.party).toBe("Republican");
   });
+
+  it("resolves leadAuthorIds by house and author name, including accented names and dual-house lead authors", () => {
+    expect(bill("0AB550").leadAuthors).toEqual(["Petrie-Norris"]);
+    expect(bill("0AB550").leadAuthorIds).toEqual(["ca-a-petrie-norris"]);
+    expect(bill("1SB3").leadAuthors).toEqual(["Wiener", "Gabriel"]);
+    expect(bill("1SB3").leadAuthorIds).toEqual(["ca-s-wiener", "ca-a-gabriel"]);
+    expect(bill("0AB1097").leadAuthorIds).toEqual(["ca-a-avila-farias"]);
+    const personIds = new Set(snap.core.people.map((p) => p.id));
+    for (const b of snap.core.bills) {
+      expect(Array.isArray(b.leadAuthorIds)).toBe(true);
+      for (const id of b.leadAuthorIds ?? []) expect(personIds.has(id)).toBe(true);
+    }
+  });
 });
 
 describe("digests and analyses", () => {

@@ -86,6 +86,9 @@ export function crossCheck(core: CoreFile, votes: VotesFile, digests: DigestsFil
     for (const id of b.issueIds) if (!issueIds.has(id)) problems.push(`${b.id}: unknown issue ${id}`);
   }
   const personIds = new Set(core.people.map((p) => p.id));
+  for (const b of core.bills) {
+    for (const id of b.leadAuthorIds ?? []) if (!personIds.has(id)) problems.push(`${b.id}: unknown lead author ${id}`);
+  }
   for (const [key, roster] of Object.entries(votes.rosters)) {
     for (const id of roster) if (!personIds.has(id)) problems.push(`roster ${key}: unknown person ${id}`);
   }
