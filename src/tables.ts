@@ -28,8 +28,10 @@ export interface VersionRow {
 export interface AuthorRow {
   versionId: string;
   type: string;
+  house: string | null;
   name: string | null;
   contribution: string | null;
+  activeFlg: string | null;
 }
 
 export interface HistoryRow {
@@ -194,8 +196,10 @@ export async function loadTables(reader: SourceReader, session: string): Promise
     authors.push({
       versionId,
       type: req(c, 1, "BILL_VERSION_AUTHORS_TBL", r),
+      house: c[2] ?? null,
       name: c[3] ?? null,
       contribution: c[4] ?? null,
+      activeFlg: c[6] ?? null,
     });
   });
 

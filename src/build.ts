@@ -12,6 +12,7 @@ import {
   type House,
   type MeasureType,
   type PassageWithoutRollCall,
+  type PersonId,
   type RollCall,
   type Session,
   type SessionCounts,
@@ -550,12 +551,34 @@ export async function buildSnapshot(reader: SourceReader, opts: BuildOptions): P
     list.push({ row: r, motion: t.motions.get(r.motionId) ?? "" });
     committeeVotesByBill.set(r.billId, list);
   }
+  const inScopeLatestVersions = new Set<string>();
+  for (const b of billRows) if (b.latestVersionId !== null) inScopeLatestVersions.add(b.latestVersionId);
+
   const authorsByVersion = new Map<string, string[]>();
+  const authorIdsByVersion = new Map<string, PersonId[]>();
+  const unmappedAuthors = new Set<string>();
   for (const a of t.authors) {
-    if (a.contribution !== "LEAD_AUTHOR" || a.name === null) continue;
+    if (a.contribution !== "LEAD_AUTHOR" || a.name === null || a.activeFlg === "N") continue;
     const list = authorsByVersion.get(a.versionId) ?? [];
     if (!list.includes(a.name)) list.push(a.name);
     authorsByVersion.set(a.versionId, list);
+    if (!inScopeLatestVersions.has(a.versionId) || a.type !== "Legislator") continue;
+    const h: House | null = a.house === "ASSEMBLY" ? "A" : a.house === "SENATE" ? "S" : null;
+    if (h === null) {
+      unmappedAuthors.add(`${JSON.stringify(a.house)} ${JSON.stringify(a.name)}`);
+      continue;
+    }
+    const id = people.byVoteName.get(`${h}|${a.name}`);
+    if (id === undefined) {
+      unmappedAuthors.add(`${h} ${JSON.stringify(a.name)}`);
+      continue;
+    }
+    const ids = authorIdsByVersion.get(a.versionId) ?? [];
+    if (!ids.includes(id)) ids.push(id);
+    authorIdsByVersion.set(a.versionId, ids);
+  }
+  if (unmappedAuthors.size > 0) {
+    throw new IngestError("author-name", "lead author names on in-scope bills are not in the people table", [...unmappedAuthors].sort(compareStrings));
   }
 
   const analysesByBill = new Map<string, AnalysisRow[]>();
@@ -665,6 +688,7 @@ export async function buildSnapshot(reader: SourceReader, opts: BuildOptions): P
       label,
       title: latestRow.subject ?? "",
       leadAuthors: authorsByVersion.get(b.latestVersionId) ?? [],
+      leadAuthorIds: authorIdsByVersion.get(b.latestVersionId) ?? [],
       house: origin,
       status: b.currentStatus,
       stage,

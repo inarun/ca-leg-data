@@ -44,6 +44,34 @@ async function expectFailure(over: Partial<Omit<IngestArgs, "out">>, code: strin
 }
 
 describe("fail closed: nothing is written", () => {
+  it("an unmapped legislator lead author fails closed, while a committee lead author is omitted from leadAuthorIds", async () => {
+    const source = await fixtureCopy();
+    const n = await editRows(
+      source,
+      "BILL_VERSION_AUTHORS_TBL.dat",
+      (c) => c[0] === "20250AB55094CHP" && c[3] === "Petrie-Norris",
+      (raw) => raw.replace("`Petrie-Norris`", "`Petrie Norris`"),
+    );
+    expect(n).toBe(1);
+    const err = await expectFailure({ source }, "author-name");
+    expect(err.details).toEqual(['A "Petrie Norris"']);
+
+    const sourceCommittee = await fixtureCopy();
+    const n2 = await editRows(
+      sourceCommittee,
+      "BILL_VERSION_AUTHORS_TBL.dat",
+      (c) => c[0] === "20250AB55094CHP" && c[3] === "Petrie-Norris",
+      (raw) => raw.replace("`Legislator`", "`Committee`").replace("`Petrie-Norris`", "`Committee on Budget`"),
+    );
+    expect(n2).toBe(1);
+    const out = await tempDir("cmte-author-");
+    await runIngest(ingestArgs({ source: sourceCommittee, out }));
+    const snap = await readSnapshot(out);
+    const ab550 = snap.core.bills.find((b) => b.id === "202520260AB550");
+    expect(ab550?.leadAuthors).toEqual(["Committee on Budget"]);
+    expect(ab550?.leadAuthorIds).toEqual([]);
+  });
+
   it("an unmapped vote name", async () => {
     const source = await fixtureCopy();
     // Rename one member in one counted floor roll call (AB 550, Assembly concurrence).
@@ -218,6 +246,12 @@ describe("fail closed: validators and src", () => {
     const votes = clone(base.votes);
     (votes.rollCalls[0] as { versionId: string }).versionId = "20250AB1CHP";
     expect(() => crossCheck(base.core, votes, base.digests, base.shards)).toThrow(/cross-check/);
+  });
+
+  it("cross-check finds an unknown leadAuthorId", () => {
+    const core = clone(base.core);
+    core.bills[0]!.leadAuthorIds = ["ca-a-nobody"];
+    expect(() => crossCheck(core, base.votes, base.digests, base.shards)).toThrow(/cross-check/);
   });
 });
 

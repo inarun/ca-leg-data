@@ -155,6 +155,11 @@ export interface Bill {
   title: string;
   /** Lead author names, verbatim from BILL_VERSION_AUTHORS_TBL for the latest version. */
   leadAuthors: string[];
+  /**
+   * Resolved person ids for Legislator lead authors of the latest version, in order of appearance.
+   * Empty for committee-only bills; optional so apps can read older snapshots without it.
+   */
+  leadAuthorIds?: PersonId[];
   house: House;
   /** BILL_TBL.current_status verbatim. */
   status: string;

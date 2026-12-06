@@ -114,6 +114,7 @@ const bill = z.strictObject({
   label: nonEmpty,
   title: z.string(),
   leadAuthors: z.array(nonEmpty),
+  leadAuthorIds: z.array(nonEmpty).optional(),
   house,
   status: z.string(),
   stage,

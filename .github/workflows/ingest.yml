@@ -42,9 +42,12 @@ concurrency:
 env:
   SOURCE_BASE: https://downloads.leginfo.legislature.ca.gov
   SESSION: "20252026"
+  # 2025-26 ended 2026-11-30; pin its final archive so daily runs do not pull inter-session files.
+  # Leave empty to track the newest pubinfo_daily_<Day>.zip for an active session.
+  SOURCE_FILE: "pubinfo_2025.zip"
   KEEP_PUBLISHED: "7" # snapshots kept on the site (latest + 6)
   KEEP_RELEASES: "30"
-  MIN_APP_VERSION: "0.1.0"
+  MIN_APP_VERSION: "0.2.0"
   STATE_URL: https://github.com/${{ github.repository }}.git
 
 jobs:
@@ -98,13 +101,17 @@ jobs:
             echo "No state branch yet (first run)."
           fi
 
-      - name: Pick the newest nightly file
+      - name: Pick the source file
         id: pick
         run: |
           set -uo pipefail
           best=""; best_ts=0; best_lm=""; best_et=""
-          for d in Mon Tue Wed Thu Fri Sat Sun; do
-            f="pubinfo_daily_${d}.zip"
+          if [ -n "${SOURCE_FILE:-}" ]; then
+            candidates="$SOURCE_FILE"
+          else
+            candidates="pubinfo_daily_Mon.zip pubinfo_daily_Tue.zip pubinfo_daily_Wed.zip pubinfo_daily_Thu.zip pubinfo_daily_Fri.zip pubinfo_daily_Sat.zip pubinfo_daily_Sun.zip"
+          fi
+          for f in $candidates; do
             h=$(curl -sS -I -m 60 --retry 3 "$SOURCE_BASE/$f" | tr -d '\r') || continue
             printf '%s\n' "$h" | grep -qi '^HTTP/.* 200' || continue
             lm=$(printf '%s\n' "$h" | grep -i '^last-modified:' | head -n1 | cut -d' ' -f2-)
@@ -115,7 +122,7 @@ jobs:
             echo "$f  ts=$ts  etag=$et"
             if [ "$ts" -gt "$best_ts" ]; then best_ts=$ts; best=$f; best_lm=$lm; best_et=$et; fi
           done
-          [ -n "$best" ] || { echo "No nightly file reachable"; exit 1; }
+          [ -n "$best" ] || { echo "No source file reachable"; exit 1; }
           iso=$(date -u -d "$best_lm" +%Y-%m-%dT%H:%M:%SZ)
           # With no usable ETag, the Last-Modified time is the change key.
           key="${best_et:-lm-$iso}"
@@ -143,7 +150,7 @@ jobs:
           SRC_FILE: ${{ steps.pick.outputs.file }}
         run: |
           set -euo pipefail
-          case "$SRC_FILE" in pubinfo_daily_Mon.zip|pubinfo_daily_Tue.zip|pubinfo_daily_Wed.zip|pubinfo_daily_Thu.zip|pubinfo_daily_Fri.zip|pubinfo_daily_Sat.zip|pubinfo_daily_Sun.zip) ;; *) echo "Unexpected file name"; exit 1;; esac
+          case "$SRC_FILE" in pubinfo_daily_Mon.zip|pubinfo_daily_Tue.zip|pubinfo_daily_Wed.zip|pubinfo_daily_Thu.zip|pubinfo_daily_Fri.zip|pubinfo_daily_Sat.zip|pubinfo_daily_Sun.zip|pubinfo_20[0-9][0-9].zip) ;; *) echo "Unexpected file name"; exit 1;; esac
           curl -sS -f -m 2400 --retry 3 --retry-delay 30 -o source.zip \
             -w 'http=%{http_code} bytes=%{size_download} secs=%{time_total}\n' \
             "$SOURCE_BASE/$SRC_FILE"
